@@ -52,6 +52,9 @@ export GCP_PROJECT=your-gcp-project       # with Vertex AI access
 # Generate a Slack report
 ./triage-tickets.py --slack --jql "project = MYPROJ AND status != Closed"
 
+# Same, but copy directly to clipboard
+./triage-tickets.py --slack --copy --jql "project = MYPROJ AND status != Closed"
+
 # Dry run (fetch only, no AI)
 ./triage-tickets.py --dry-run --jql "project = MYPROJ AND status != Closed"
 
@@ -85,7 +88,7 @@ The `--slack` flag outputs Slack `mrkdwn` with:
 - Clickable JIRA links
 - Human-readable ticket age
 
-Copy-paste the output directly into a Slack channel.
+Use `--copy` to send the output straight to your clipboard (`pbcopy` on macOS, `xclip` on Linux), then paste into Slack.
 
 ## Configuration
 
@@ -112,7 +115,9 @@ The built-in prompt is generic. For better accuracy, create a team-specific prom
 export TRIAGE_PROMPT_FILE=./prompts/my-team.txt
 ```
 
-See [`prompts/`](prompts/) for an example.
+See [`prompts/example.txt`](prompts/example.txt) for the template.
+
+> **Note**: Team-specific prompts often contain internal details (product names, team structure, tech stack). The `prompts/` directory is gitignored by default — only `example.txt` is tracked. Keep your real prompt local.
 
 ## Requirements
 

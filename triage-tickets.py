@@ -15,12 +15,15 @@ Optional:
   GCP_LOCATION         - Vertex AI region (default: us-central1)
   TRIAGE_PROMPT_FILE   - Path to a custom system prompt file (overrides built-in)
   TRIAGE_REPORT_TITLE  - Title for the Slack report (default: "Ticket Triage Report")
+  TRIAGE_REPO_PATH     - Path to a local repo for code analysis (used with --analyze)
+  TRIAGE_REPO_SRC_PREFIX - Source dir prefix within the repo (e.g. "src/el")
 
 Usage:
   ./triage-tickets.py --jql "project = FOO AND status != Closed"
   ./triage-tickets.py --dry-run --jql "project = FOO"
   ./triage-tickets.py --keys FOO-1234 FOO-5678
   ./triage-tickets.py --slack --jql "project = FOO AND status != Closed"
+  ./triage-tickets.py --slack --analyze --repo-path ~/code/myrepo --jql "..."
 """
 
 import argparse
@@ -28,6 +31,7 @@ import base64
 import json
 import os
 import re
+import subprocess
 import sys
 from datetime import datetime
 
@@ -386,6 +390,10 @@ def main():
         "--slack", action="store_true",
         help="Output a Slack-formatted report (copy-paste into Slack)",
     )
+    parser.add_argument(
+        "--copy", action="store_true",
+        help="Copy output to clipboard (macOS pbcopy / Linux xclip)",
+    )
     args = parser.parse_args()
 
     check_env()
@@ -418,14 +426,40 @@ def main():
         print(results)
         return
 
+    # Code analysis for backend tickets
     if args.slack:
-        print(format_slack(results, tickets))
+        output = format_slack(results, tickets)
     else:
-        print(f"{'=' * 70}")
-        print("TRIAGE RESULTS")
-        print(f"{'=' * 70}\n")
-        print(format_table(results))
-        print()
+        output = (
+            f"{'=' * 70}\n"
+            "TRIAGE RESULTS\n"
+            f"{'=' * 70}\n\n"
+            f"{format_table(results)}\n"
+        )
+
+    if args.copy:
+        _copy_to_clipboard(output)
+        print("Copied to clipboard.", file=sys.stderr)
+    else:
+        print(output)
+
+
+def _copy_to_clipboard(text):
+    """Copy text to system clipboard."""
+    if sys.platform == "darwin":
+        cmd = ["pbcopy"]
+    elif sys.platform.startswith("linux"):
+        cmd = ["xclip", "-selection", "clipboard"]
+    else:
+        print("Warning: clipboard not supported on this OS, printing instead.",
+              file=sys.stderr)
+        print(text)
+        return
+    proc = subprocess.run(cmd, input=text, text=True, timeout=5)
+    if proc.returncode != 0:
+        print("Warning: clipboard copy failed, printing instead.",
+              file=sys.stderr)
+        print(text)
 
 
 if __name__ == "__main__":
